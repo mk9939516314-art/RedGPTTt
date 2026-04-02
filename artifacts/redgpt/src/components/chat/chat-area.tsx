@@ -3,19 +3,20 @@ import { useGetOpenaiConversation, useCreateOpenaiConversation, getGetOpenaiConv
 import { useQueryClient } from "@tanstack/react-query";
 import MessageItem from "./message-item";
 import ChatInput from "./chat-input";
-import { Loader2 } from "lucide-react";
+import { Loader2, Menu } from "lucide-react";
 
 interface ChatAreaProps {
   activeConversationId: number | null;
   onConversationCreated: (id: number) => void;
+  onOpenSidebar: () => void;
 }
 
-export default function ChatArea({ activeConversationId, onConversationCreated }: ChatAreaProps) {
+export default function ChatArea({ activeConversationId, onConversationCreated, onOpenSidebar }: ChatAreaProps) {
   const queryClient = useQueryClient();
   const [streamingContent, setStreamingContent] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
-  
+
   const { data: conversation, isLoading } = useGetOpenaiConversation(
     activeConversationId as number,
     { query: { enabled: !!activeConversationId, queryKey: getGetOpenaiConversationQueryKey(activeConversationId as number) } }
@@ -23,7 +24,6 @@ export default function ChatArea({ activeConversationId, onConversationCreated }
 
   const createMutation = useCreateOpenaiConversation();
 
-  // Auto-scroll to bottom when new messages arrive or streaming content updates
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -32,8 +32,7 @@ export default function ChatArea({ activeConversationId, onConversationCreated }
 
   const handleSendMessage = async (content: string) => {
     let convId = activeConversationId;
-    
-    // Create new conversation if none exists
+
     if (!convId) {
       const title = content.slice(0, 50) + (content.length > 50 ? "..." : "");
       try {
@@ -47,11 +46,6 @@ export default function ChatArea({ activeConversationId, onConversationCreated }
       }
     }
 
-    // Optimistically update UI to show user message immediately (optional, skipping for simpler stream handling here, relying on refetch later)
-    // Actually, since we need to show the user message immediately while streaming, let's just let the fetch happen. 
-    // We can add a temporary user message to the UI or just trigger a refetch of messages, wait for it, then stream.
-    // Let's manually trigger a refetch immediately so the user message appears if we can.
-    
     setIsStreaming(true);
     setStreamingContent("");
 
@@ -68,7 +62,6 @@ export default function ChatArea({ activeConversationId, onConversationCreated }
       const decoder = new TextDecoder();
       let done = false;
 
-      // Invalidate to fetch the user's message that was just created on the server
       queryClient.invalidateQueries({ queryKey: getGetOpenaiConversationQueryKey(convId) });
 
       while (!done) {
@@ -88,7 +81,7 @@ export default function ChatArea({ activeConversationId, onConversationCreated }
                 } else if (data.content) {
                   setStreamingContent((prev) => prev + data.content);
                 }
-              } catch (e) {
+              } catch {
                 // Ignore parse errors on incomplete chunks
               }
             }
@@ -100,49 +93,76 @@ export default function ChatArea({ activeConversationId, onConversationCreated }
     } finally {
       setIsStreaming(false);
       setStreamingContent("");
-      // Refresh messages
       queryClient.invalidateQueries({ queryKey: getGetOpenaiConversationQueryKey(convId) });
     }
   };
 
   return (
-    <div className="flex flex-col h-full w-full relative">
+    <div className="flex flex-col h-full w-full">
+      {/* Mobile top bar — only shown on small screens */}
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-border/30 md:hidden shrink-0">
+        <button
+          onClick={onOpenSidebar}
+          className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+          aria-label="Open sidebar"
+        >
+          <Menu className="w-5 h-5" />
+        </button>
+        <div className="flex items-center gap-2 font-bold text-base tracking-tight">
+          <div className="w-2.5 h-2.5 rounded-full bg-primary shadow-[0_0_8px_rgba(220,38,38,0.6)]" />
+          <span>RedGPT</span>
+        </div>
+      </div>
+
       {/* Messages area */}
-      <div className="flex-1 overflow-y-auto p-4 md:p-8" ref={scrollRef}>
-        {!activeConversationId && (
-          <div className="h-full flex flex-col items-center justify-center text-center opacity-80 animate-in fade-in slide-in-from-bottom-4 duration-1000">
-            <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-6 shadow-[0_0_30px_rgba(220,38,38,0.2)]">
-              <div className="w-6 h-6 rounded-full bg-primary shadow-[0_0_15px_rgba(220,38,38,0.8)]" />
+      <div className="flex-1 overflow-y-auto" ref={scrollRef}>
+        <div className="max-w-3xl mx-auto px-4 py-6 md:px-8 md:py-8">
+          {!activeConversationId && (
+            <div className="flex flex-col items-center justify-center text-center pt-16 md:pt-24 animate-in fade-in slide-in-from-bottom-4 duration-700">
+              <div className="w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-5 shadow-[0_0_30px_rgba(220,38,38,0.2)]">
+                <div className="w-5 h-5 md:w-6 md:h-6 rounded-full bg-primary shadow-[0_0_15px_rgba(220,38,38,0.8)]" />
+              </div>
+              <h2 className="text-xl md:text-2xl font-bold text-foreground mb-2 tracking-tight">
+                How can I help you today?
+              </h2>
+              <p className="text-sm md:text-base text-muted-foreground max-w-sm md:max-w-md">
+                Start typing below to begin a new conversation. RedGPT is ready.
+              </p>
             </div>
-            <h2 className="text-2xl font-bold text-foreground mb-2 tracking-tight">How can I help you today?</h2>
-            <p className="text-muted-foreground max-w-md">
-              Start typing below to begin a new conversation. RedGPT is ready.
-            </p>
-          </div>
-        )}
+          )}
 
-        {isLoading && activeConversationId && (
-          <div className="h-full flex items-center justify-center">
-            <Loader2 className="w-8 h-8 animate-spin text-primary/50" />
-          </div>
-        )}
+          {isLoading && activeConversationId && (
+            <div className="flex justify-center py-12">
+              <Loader2 className="w-8 h-8 animate-spin text-primary/50" />
+            </div>
+          )}
 
-        {conversation?.messages?.map((msg) => (
-          <MessageItem key={msg.id} message={msg} />
-        ))}
+          {conversation?.messages?.map((msg) => (
+            <MessageItem key={msg.id} message={msg} />
+          ))}
 
-        {isStreaming && (
-          <MessageItem 
-            message={{ id: -1, role: "assistant", content: streamingContent, createdAt: new Date().toISOString(), conversationId: activeConversationId || 0 }} 
-            isStreaming={true} 
-          />
-        )}
+          {isStreaming && (
+            <MessageItem
+              message={{
+                id: -1,
+                role: "assistant",
+                content: streamingContent,
+                createdAt: new Date().toISOString(),
+                conversationId: activeConversationId || 0
+              }}
+              isStreaming={true}
+            />
+          )}
+        </div>
       </div>
 
       {/* Input area */}
-      <div className="p-4 bg-gradient-to-t from-background via-background to-transparent pt-10">
-        <div className="max-w-4xl mx-auto">
+      <div className="shrink-0 px-4 pb-4 pt-2 md:px-8 md:pb-6 bg-gradient-to-t from-background via-background/95 to-transparent">
+        <div className="max-w-3xl mx-auto">
           <ChatInput onSend={handleSendMessage} disabled={isStreaming} />
+          <p className="text-center text-[11px] text-muted-foreground/50 mt-2">
+            RedGPT can make mistakes. Consider checking important information.
+          </p>
         </div>
       </div>
     </div>

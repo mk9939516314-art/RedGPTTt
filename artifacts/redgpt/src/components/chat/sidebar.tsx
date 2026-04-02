@@ -1,16 +1,17 @@
 import { useListOpenaiConversations, useDeleteOpenaiConversation, getListOpenaiConversationsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { PlusIcon, Trash2, MessageSquare, Loader2 } from "lucide-react";
+import { PlusIcon, Trash2, MessageSquare, Loader2, X } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
 
 interface SidebarProps {
   activeConversationId: number | null;
   onSelectConversation: (id: number | null) => void;
+  onClose?: () => void;
 }
 
-export default function Sidebar({ activeConversationId, onSelectConversation }: SidebarProps) {
+export default function Sidebar({ activeConversationId, onSelectConversation, onClose }: SidebarProps) {
   const queryClient = useQueryClient();
   const { data: conversations, isLoading } = useListOpenaiConversations();
   const deleteMutation = useDeleteOpenaiConversation();
@@ -28,17 +29,27 @@ export default function Sidebar({ activeConversationId, onSelectConversation }: 
   };
 
   return (
-    <aside className="w-64 h-full flex flex-col bg-sidebar border-r border-sidebar-border">
-      <div className="p-4 flex items-center justify-between">
+    <aside className="w-full h-full flex flex-col bg-sidebar border-r border-sidebar-border">
+      {/* Header */}
+      <div className="p-4 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2 font-bold text-lg tracking-tight">
           <div className="w-3 h-3 rounded-full bg-primary shadow-[0_0_10px_rgba(220,38,38,0.6)]" />
           <span>RedGPT</span>
         </div>
+        {/* Close button — only visible on mobile */}
+        <button
+          onClick={onClose}
+          className="md:hidden p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-sidebar-accent transition-colors"
+          aria-label="Close sidebar"
+        >
+          <X className="w-5 h-5" />
+        </button>
       </div>
-      
-      <div className="px-3 pb-3">
-        <Button 
-          onClick={() => onSelectConversation(null)} 
+
+      {/* New Chat button */}
+      <div className="px-3 pb-3 shrink-0">
+        <Button
+          onClick={() => onSelectConversation(null)}
           className="w-full justify-start gap-2 h-10 bg-sidebar-accent hover:bg-sidebar-accent/80 text-sidebar-foreground border border-sidebar-border/50 shadow-sm transition-all"
           variant="secondary"
         >
@@ -47,7 +58,8 @@ export default function Sidebar({ activeConversationId, onSelectConversation }: 
         </Button>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1 scrollbar-thin">
+      {/* Conversation list */}
+      <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1">
         {isLoading ? (
           <div className="flex justify-center p-4">
             <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
@@ -63,13 +75,13 @@ export default function Sidebar({ activeConversationId, onSelectConversation }: 
               onClick={() => onSelectConversation(conv.id)}
               className={cn(
                 "group relative flex flex-col gap-1 p-3 rounded-lg cursor-pointer transition-all duration-200",
-                activeConversationId === conv.id 
-                  ? "bg-primary/10 text-primary-foreground border border-primary/20 shadow-sm" 
+                activeConversationId === conv.id
+                  ? "bg-primary/10 text-primary-foreground border border-primary/20 shadow-sm"
                   : "hover:bg-sidebar-accent text-sidebar-foreground border border-transparent"
               )}
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 truncate">
+                <div className="flex items-center gap-2 min-w-0">
                   <MessageSquare className={cn("w-4 h-4 shrink-0", activeConversationId === conv.id ? "text-primary" : "text-muted-foreground")} />
                   <span className="truncate text-sm font-medium">
                     {conv.title || "New Conversation"}

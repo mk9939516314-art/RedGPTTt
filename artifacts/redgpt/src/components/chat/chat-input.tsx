@@ -16,7 +16,7 @@ export default function ChatInput({ onSend, disabled }: ChatInputProps) {
     const textarea = textareaRef.current;
     if (textarea) {
       textarea.style.height = "auto";
-      textarea.style.height = `${Math.min(textarea.scrollHeight, 200)}px`;
+      textarea.style.height = `${Math.min(textarea.scrollHeight, 180)}px`;
     }
   };
 
@@ -49,7 +49,7 @@ export default function ChatInput({ onSend, disabled }: ChatInputProps) {
         onChange={(e) => setContent(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder="Message RedGPT..."
-        className="min-h-[56px] max-h-[200px] w-full resize-none border-0 focus-visible:ring-0 bg-transparent py-4 pl-4 pr-12 text-base scrollbar-thin"
+        className="min-h-[52px] md:min-h-[56px] max-h-[180px] w-full resize-none border-0 focus-visible:ring-0 bg-transparent py-3.5 pl-4 pr-14 text-sm md:text-base"
         rows={1}
         disabled={disabled}
       />
@@ -58,9 +58,9 @@ export default function ChatInput({ onSend, disabled }: ChatInputProps) {
           size="icon"
           onClick={handleSend}
           disabled={!content.trim() || disabled}
-          className="h-10 w-10 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground transition-all disabled:opacity-50 disabled:bg-muted disabled:text-muted-foreground"
+          className="h-9 w-9 md:h-10 md:w-10 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground transition-all disabled:opacity-40 disabled:bg-muted disabled:text-muted-foreground"
         >
-          <ArrowUpIcon className="w-5 h-5" />
+          <ArrowUpIcon className="w-4 h-4 md:w-5 md:h-5" />
         </Button>
       </div>
     </div>
