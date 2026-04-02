@@ -16,6 +16,14 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
 
+## Artifacts
+
+### `artifacts/redgpt` — RedGPT AI Chatbot (React + Vite, served at `/`)
+- Dark-themed AI chatbot with red accent, sidebar conversations, streaming responses
+- Uses OpenAI gpt-5.2 via Replit AI Integrations (no user API key needed)
+- Markdown rendering with react-markdown + remark-gfm
+- Conversations and messages persisted in PostgreSQL
+
 ## Structure
 
 ```text

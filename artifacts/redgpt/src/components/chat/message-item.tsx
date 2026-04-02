@@ -1,0 +1,55 @@
+import { cn } from "@/lib/utils";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+
+interface Message {
+  id: number;
+  role: string;
+  content: string;
+  createdAt: string;
+}
+
+interface MessageItemProps {
+  message: Message;
+  isStreaming?: boolean;
+}
+
+export default function MessageItem({ message, isStreaming }: MessageItemProps) {
+  const isUser = message.role === "user";
+
+  return (
+    <div className={cn(
+      "w-full flex mb-6 animate-in fade-in slide-in-from-bottom-2 duration-300",
+      isUser ? "justify-end" : "justify-start"
+    )}>
+      <div className={cn(
+        "max-w-[85%] md:max-w-[75%] rounded-2xl px-5 py-4",
+        isUser 
+          ? "bg-secondary text-secondary-foreground rounded-tr-sm" 
+          : "bg-transparent text-foreground border border-border/40 shadow-sm rounded-tl-sm bg-card/50"
+      )}>
+        {!isUser && (
+          <div className="flex items-center gap-2 mb-2">
+            <div className={cn(
+              "w-2 h-2 rounded-full bg-primary",
+              isStreaming && "animate-pulse shadow-[0_0_8px_rgba(220,38,38,0.8)]"
+            )} />
+            <span className="text-xs font-bold uppercase tracking-wider text-primary">RedGPT</span>
+          </div>
+        )}
+        <div className={cn(
+          "prose prose-sm dark:prose-invert max-w-none break-words",
+          isUser && "prose-p:leading-relaxed"
+        )}>
+          {isUser ? (
+            <p className="whitespace-pre-wrap m-0">{message.content}</p>
+          ) : (
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>
+              {message.content || (isStreaming ? "Thinking..." : "")}
+            </ReactMarkdown>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
