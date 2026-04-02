@@ -109,7 +109,7 @@ export default function ChatArea({ activeConversationId, onConversationCreated, 
           <Menu className="w-5 h-5" />
         </button>
         <div className="flex items-center gap-2 font-bold text-base tracking-tight">
-          <div className="w-2.5 h-2.5 rounded-full bg-primary shadow-[0_0_8px_rgba(220,38,38,0.6)]" />
+          <img src="/logo.png" alt="RedGPT" className="w-6 h-6 rounded-md object-cover" />
           <span>RedGPT</span>
         </div>
       </div>
@@ -119,8 +119,8 @@ export default function ChatArea({ activeConversationId, onConversationCreated, 
         <div className="max-w-3xl mx-auto px-4 py-6 md:px-8 md:py-8">
           {!activeConversationId && (
             <div className="flex flex-col items-center justify-center text-center pt-16 md:pt-24 animate-in fade-in slide-in-from-bottom-4 duration-700">
-              <div className="w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-5 shadow-[0_0_30px_rgba(220,38,38,0.2)]">
-                <div className="w-5 h-5 md:w-6 md:h-6 rounded-full bg-primary shadow-[0_0_15px_rgba(220,38,38,0.8)]" />
+              <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-primary/10 flex items-center justify-center mb-5 shadow-[0_0_30px_rgba(220,38,38,0.2)] p-2">
+                <img src="/logo.png" alt="RedGPT" className="w-full h-full rounded-xl object-cover" />
               </div>
               <h2 className="text-xl md:text-2xl font-bold text-foreground mb-2 tracking-tight">
                 How can I help you today?

@@ -31,10 +31,14 @@ export default function MessageItem({ message, isStreaming }: MessageItemProps) 
       )}>
         {!isUser && (
           <div className="flex items-center gap-2 mb-2">
-            <div className={cn(
-              "w-2 h-2 rounded-full bg-primary shrink-0",
-              isStreaming && "animate-pulse shadow-[0_0_8px_rgba(220,38,38,0.8)]"
-            )} />
+            <img
+              src="/logo.png"
+              alt="RedGPT"
+              className={cn(
+                "w-4 h-4 rounded-sm object-cover shrink-0",
+                isStreaming && "animate-pulse"
+              )}
+            />
             <span className="text-xs font-bold uppercase tracking-wider text-primary">RedGPT</span>
           </div>
         )}

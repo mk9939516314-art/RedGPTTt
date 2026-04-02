@@ -33,7 +33,7 @@ export default function Sidebar({ activeConversationId, onSelectConversation, on
       {/* Header */}
       <div className="p-4 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2 font-bold text-lg tracking-tight">
-          <div className="w-3 h-3 rounded-full bg-primary shadow-[0_0_10px_rgba(220,38,38,0.6)]" />
+          <img src="/logo.png" alt="RedGPT" className="w-7 h-7 rounded-lg object-cover" />
           <span>RedGPT</span>
         </div>
         {/* Close button — only visible on mobile */}

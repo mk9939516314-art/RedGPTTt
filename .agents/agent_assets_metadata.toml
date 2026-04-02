@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "cQL2s_Z-ZdX_KUOTKT3lH"
+uri = "file://artifacts/redgpt/public/logo.png"
+type = "image"
+title = "redgpt logo icon"
