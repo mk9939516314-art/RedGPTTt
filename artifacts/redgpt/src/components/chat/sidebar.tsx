@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useUser, useClerk } from "@clerk/react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
-import { PlusIcon, Trash2, MessageSquare, Loader2, X, LogIn, LogOut, User } from "lucide-react";
+import { PlusIcon, Trash2, MessageSquare, Loader2, X, LogIn, LogOut, User, ImageIcon } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
 
@@ -56,8 +56,8 @@ export default function Sidebar({ activeConversationId, onSelectConversation, on
         </button>
       </div>
 
-      {/* New Chat button */}
-      <div className="px-3 pb-3 shrink-0">
+      {/* Navigation buttons */}
+      <div className="px-3 pb-3 shrink-0 flex flex-col gap-2">
         <Button
           onClick={() => onSelectConversation(null)}
           className="w-full justify-start gap-2 h-10 bg-sidebar-accent hover:bg-sidebar-accent/80 text-sidebar-foreground border border-sidebar-border/50 shadow-sm transition-all"
@@ -66,6 +66,14 @@ export default function Sidebar({ activeConversationId, onSelectConversation, on
           <PlusIcon className="w-4 h-4 text-primary" />
           <span className="font-medium">New Chat</span>
         </Button>
+        <button
+          onClick={() => setLocation("/image-studio")}
+          className="w-full flex items-center gap-2 h-10 px-3 rounded-lg border border-sidebar-border/50 bg-sidebar-accent/50 hover:bg-sidebar-accent text-sidebar-foreground/80 hover:text-sidebar-foreground transition-all text-sm font-medium"
+        >
+          <ImageIcon className="w-4 h-4 text-primary/70" />
+          <span>Image Studio</span>
+          <span className="ml-auto text-[10px] bg-primary/15 text-primary px-1.5 py-0.5 rounded-full font-semibold">AI</span>
+        </button>
       </div>
 
       {/* Conversation list */}

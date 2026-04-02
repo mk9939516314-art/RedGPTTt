@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import ChatPage from "@/pages/chat";
+import ImageGeneratorPage from "@/pages/image-generator";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -121,6 +122,7 @@ function Router() {
       <ClerkQueryClientCacheInvalidator />
       <Switch>
         <Route path="/" component={ChatPage} />
+        <Route path="/image-studio" component={ImageGeneratorPage} />
         <Route path="/sign-in/*?" component={SignInPage} />
         <Route path="/sign-up/*?" component={SignUpPage} />
         <Route component={NotFound} />
