@@ -1,7 +1,9 @@
 import { useListOpenaiConversations, useDeleteOpenaiConversation, getListOpenaiConversationsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useUser, useClerk } from "@clerk/react";
+import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
-import { PlusIcon, Trash2, MessageSquare, Loader2, X } from "lucide-react";
+import { PlusIcon, Trash2, MessageSquare, Loader2, X, LogIn, LogOut, User } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +17,9 @@ export default function Sidebar({ activeConversationId, onSelectConversation, on
   const queryClient = useQueryClient();
   const { data: conversations, isLoading } = useListOpenaiConversations();
   const deleteMutation = useDeleteOpenaiConversation();
+  const { user, isSignedIn, isLoaded } = useUser();
+  const { signOut } = useClerk();
+  const [, setLocation] = useLocation();
 
   const handleDelete = (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
@@ -28,6 +33,12 @@ export default function Sidebar({ activeConversationId, onSelectConversation, on
     });
   };
 
+  const handleSignOut = async () => {
+    await signOut();
+    queryClient.clear();
+    setLocation("/");
+  };
+
   return (
     <aside className="w-full h-full flex flex-col bg-sidebar border-r border-sidebar-border">
       {/* Header */}
@@ -36,7 +47,6 @@ export default function Sidebar({ activeConversationId, onSelectConversation, on
           <img src="/logo.png" alt="RedGPT" className="w-7 h-7 rounded-lg object-cover" />
           <span>RedGPT</span>
         </div>
-        {/* Close button — only visible on mobile */}
         <button
           onClick={onClose}
           className="md:hidden p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-sidebar-accent transition-colors"
@@ -102,6 +112,48 @@ export default function Sidebar({ activeConversationId, onSelectConversation, on
           ))
         )}
       </div>
+
+      {/* User section at bottom */}
+      {isLoaded && (
+        <div className="shrink-0 p-3 border-t border-sidebar-border">
+          {isSignedIn && user ? (
+            <div className="flex items-center gap-2.5 p-2 rounded-xl hover:bg-sidebar-accent transition-colors group">
+              <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0 overflow-hidden">
+                {user.imageUrl ? (
+                  <img src={user.imageUrl} alt={user.fullName || "User"} className="w-full h-full object-cover" />
+                ) : (
+                  <User className="w-4 h-4 text-primary" />
+                )}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-foreground truncate">
+                  {user.fullName || user.primaryEmailAddress?.emailAddress?.split("@")[0] || "User"}
+                </p>
+                <p className="text-[10px] text-muted-foreground truncate">
+                  {user.primaryEmailAddress?.emailAddress}
+                </p>
+              </div>
+              <button
+                onClick={handleSignOut}
+                className="opacity-0 group-hover:opacity-100 p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-destructive/10 transition-all"
+                title="Sign out"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => setLocation("/sign-in")}
+              className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-sidebar-accent transition-colors text-muted-foreground hover:text-foreground"
+            >
+              <div className="w-8 h-8 rounded-full bg-zinc-800 flex items-center justify-center shrink-0">
+                <LogIn className="w-4 h-4" />
+              </div>
+              <span className="text-sm font-medium">Sign in</span>
+            </button>
+          )}
+        </div>
+      )}
     </aside>
   );
 }

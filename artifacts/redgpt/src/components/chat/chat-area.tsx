@@ -1,8 +1,11 @@
 import { useState, useRef, useEffect } from "react";
+import { useUser } from "@clerk/react";
 import { useGetOpenaiConversation, useCreateOpenaiConversation, getGetOpenaiConversationQueryKey, getListOpenaiConversationsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import MessageItem from "./message-item";
 import ChatInput from "./chat-input";
+import AuthGateModal from "@/components/auth/auth-gate-modal";
+import { useGuestMessageCount } from "@/hooks/useGuestMessageCount";
 import { Loader2, Menu } from "lucide-react";
 
 interface ChatAreaProps {
@@ -13,8 +16,11 @@ interface ChatAreaProps {
 
 export default function ChatArea({ activeConversationId, onConversationCreated, onOpenSidebar }: ChatAreaProps) {
   const queryClient = useQueryClient();
+  const { isSignedIn, isLoaded: isAuthLoaded } = useUser();
+  const { hasReachedLimit, increment, remaining } = useGuestMessageCount();
   const [streamingContent, setStreamingContent] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
+  const [showAuthGate, setShowAuthGate] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const { data: conversation, isLoading } = useGetOpenaiConversation(
@@ -31,6 +37,11 @@ export default function ChatArea({ activeConversationId, onConversationCreated, 
   }, [conversation?.messages, streamingContent, isStreaming]);
 
   const handleSendMessage = async (content: string) => {
+    if (!isSignedIn && hasReachedLimit) {
+      setShowAuthGate(true);
+      return;
+    }
+
     let convId = activeConversationId;
 
     if (!convId) {
@@ -44,6 +55,10 @@ export default function ChatArea({ activeConversationId, onConversationCreated, 
         console.error("Failed to create conversation", err);
         return;
       }
+    }
+
+    if (!isSignedIn) {
+      increment();
     }
 
     setIsStreaming(true);
@@ -97,8 +112,12 @@ export default function ChatArea({ activeConversationId, onConversationCreated, 
     }
   };
 
+  const isBlocked = !isSignedIn && hasReachedLimit;
+
   return (
     <div className="flex flex-col h-full w-full">
+      {showAuthGate && <AuthGateModal onClose={() => setShowAuthGate(false)} />}
+
       {/* Mobile top bar — only shown on small screens */}
       <div className="flex items-center gap-3 px-4 py-3 border-b border-border/30 md:hidden shrink-0">
         <button
@@ -156,10 +175,37 @@ export default function ChatArea({ activeConversationId, onConversationCreated, 
         </div>
       </div>
 
+      {/* Guest message counter banner */}
+      {isAuthLoaded && !isSignedIn && remaining > 0 && remaining <= 3 && (
+        <div className="shrink-0 px-4 pt-2">
+          <div className="max-w-3xl mx-auto">
+            <p className="text-center text-xs text-amber-500/70 bg-amber-500/5 border border-amber-500/10 rounded-lg py-2 px-3">
+              {remaining === 1
+                ? "Last free message — sign in to keep chatting"
+                : `${remaining} free messages left — sign in for unlimited access`}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Blocked state banner */}
+      {isAuthLoaded && isBlocked && (
+        <div className="shrink-0 px-4 pt-2">
+          <div className="max-w-3xl mx-auto">
+            <button
+              onClick={() => setShowAuthGate(true)}
+              className="w-full text-center text-xs text-primary/80 bg-primary/5 border border-primary/20 rounded-lg py-2.5 px-3 hover:bg-primary/10 transition-colors cursor-pointer"
+            >
+              You've used your free messages — <span className="font-semibold underline">Sign in to continue</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Input area */}
       <div className="shrink-0 px-4 pb-4 pt-2 md:px-8 md:pb-6 bg-gradient-to-t from-background via-background/95 to-transparent">
         <div className="max-w-3xl mx-auto">
-          <ChatInput onSend={handleSendMessage} disabled={isStreaming} />
+          <ChatInput onSend={handleSendMessage} disabled={isStreaming || isBlocked} />
           <p className="text-center text-[11px] text-muted-foreground/50 mt-2">
             RedGPT can make mistakes. Consider checking important information.
           </p>
