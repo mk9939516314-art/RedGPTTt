@@ -8,4 +8,5 @@
 
 export interface CreateOpenaiConversationBody {
   title: string;
+  model?: string;
 }

@@ -31,6 +31,13 @@ paths:
       operationId: listOpenaiConversations
       tags: [openai]
       summary: List all conversations
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Search query to filter conversations by title or message content
       responses:
         "200":
           description: List of conversations
@@ -157,6 +164,12 @@ components:
           type: integer
         title:
           type: string
+        model:
+          type: string
+          nullable: true
+        userId:
+          type: string
+          nullable: true
         createdAt:
           type: string
           format: date-time
@@ -189,12 +202,16 @@ components:
       properties:
         title:
           type: string
+        model:
+          type: string
       required:
         - title
     SendOpenaiMessageBody:
       type: object
       properties:
         content:
+          type: string
+        model:
           type: string
       required:
         - content
@@ -205,6 +222,12 @@ components:
           type: integer
         title:
           type: string
+        model:
+          type: string
+          nullable: true
+        userId:
+          type: string
+          nullable: true
         createdAt:
           type: string
           format: date-time

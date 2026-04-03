@@ -19,6 +19,7 @@ import type {
 import type {
   CreateOpenaiConversationBody,
   HealthStatus,
+  ListOpenaiConversationsParams,
   OpenaiConversation,
   OpenaiConversationWithMessages,
   OpenaiError,
@@ -114,42 +115,66 @@ export function useHealthCheck<
 /**
  * @summary List all conversations
  */
-export const getListOpenaiConversationsUrl = () => {
-  return `/api/openai/conversations`;
+export const getListOpenaiConversationsUrl = (
+  params?: ListOpenaiConversationsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/openai/conversations?${stringifiedParams}`
+    : `/api/openai/conversations`;
 };
 
 export const listOpenaiConversations = async (
+  params?: ListOpenaiConversationsParams,
   options?: RequestInit,
 ): Promise<OpenaiConversation[]> => {
-  return customFetch<OpenaiConversation[]>(getListOpenaiConversationsUrl(), {
-    ...options,
-    method: "GET",
-  });
+  return customFetch<OpenaiConversation[]>(
+    getListOpenaiConversationsUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
-export const getListOpenaiConversationsQueryKey = () => {
-  return [`/api/openai/conversations`] as const;
+export const getListOpenaiConversationsQueryKey = (
+  params?: ListOpenaiConversationsParams,
+) => {
+  return [`/api/openai/conversations`, ...(params ? [params] : [])] as const;
 };
 
 export const getListOpenaiConversationsQueryOptions = <
   TData = Awaited<ReturnType<typeof listOpenaiConversations>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listOpenaiConversations>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: ListOpenaiConversationsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listOpenaiConversations>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
   const queryKey =
-    queryOptions?.queryKey ?? getListOpenaiConversationsQueryKey();
+    queryOptions?.queryKey ?? getListOpenaiConversationsQueryKey(params);
 
   const queryFn: QueryFunction<
     Awaited<ReturnType<typeof listOpenaiConversations>>
-  > = ({ signal }) => listOpenaiConversations({ signal, ...requestOptions });
+  > = ({ signal }) =>
+    listOpenaiConversations(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof listOpenaiConversations>>,
@@ -170,15 +195,18 @@ export type ListOpenaiConversationsQueryError = ErrorType<unknown>;
 export function useListOpenaiConversations<
   TData = Awaited<ReturnType<typeof listOpenaiConversations>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listOpenaiConversations>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getListOpenaiConversationsQueryOptions(options);
+>(
+  params?: ListOpenaiConversationsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listOpenaiConversations>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListOpenaiConversationsQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

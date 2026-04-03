@@ -18,9 +18,20 @@ export const HealthCheckResponse = zod.object({
 /**
  * @summary List all conversations
  */
+export const ListOpenaiConversationsQueryParams = zod.object({
+  q: zod.coerce
+    .string()
+    .optional()
+    .describe(
+      "Search query to filter conversations by title or message content",
+    ),
+});
+
 export const ListOpenaiConversationsResponseItem = zod.object({
   id: zod.number(),
   title: zod.string(),
+  model: zod.string().nullish(),
+  userId: zod.string().nullish(),
   createdAt: zod.coerce.date(),
 });
 export const ListOpenaiConversationsResponse = zod.array(
@@ -32,6 +43,7 @@ export const ListOpenaiConversationsResponse = zod.array(
  */
 export const CreateOpenaiConversationBody = zod.object({
   title: zod.string(),
+  model: zod.string().optional(),
 });
 
 /**
@@ -44,6 +56,8 @@ export const GetOpenaiConversationParams = zod.object({
 export const GetOpenaiConversationResponse = zod.object({
   id: zod.number(),
   title: zod.string(),
+  model: zod.string().nullish(),
+  userId: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   messages: zod.array(
     zod.object({
@@ -90,4 +104,5 @@ export const SendOpenaiMessageParams = zod.object({
 
 export const SendOpenaiMessageBody = zod.object({
   content: zod.string(),
+  model: zod.string().optional(),
 });

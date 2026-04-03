@@ -12,6 +12,8 @@ export interface HealthStatus {
 export interface OpenaiConversation {
   id: number;
   title: string;
+  model?: string | null;
+  userId?: string | null;
   createdAt: string;
 }
 
@@ -25,15 +27,19 @@ export interface OpenaiMessage {
 
 export interface CreateOpenaiConversationBody {
   title: string;
+  model?: string;
 }
 
 export interface SendOpenaiMessageBody {
   content: string;
+  model?: string;
 }
 
 export interface OpenaiConversationWithMessages {
   id: number;
   title: string;
+  model?: string | null;
+  userId?: string | null;
   createdAt: string;
   messages: OpenaiMessage[];
 }
@@ -41,3 +47,10 @@ export interface OpenaiConversationWithMessages {
 export interface OpenaiError {
   error: string;
 }
+
+export type ListOpenaiConversationsParams = {
+  /**
+   * Search query to filter conversations by title or message content
+   */
+  q?: string;
+};

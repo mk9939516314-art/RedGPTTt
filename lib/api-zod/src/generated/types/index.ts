@@ -8,6 +8,7 @@
 
 export * from "./createOpenaiConversationBody";
 export * from "./healthStatus";
+export * from "./listOpenaiConversationsParams";
 export * from "./openaiConversation";
 export * from "./openaiConversationWithMessages";
 export * from "./openaiError";
