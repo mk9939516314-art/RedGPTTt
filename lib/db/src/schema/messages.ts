@@ -1,8 +1,16 @@
-import { integer, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { integer, jsonb, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
 import { conversations } from "./conversations";
+
+export interface MessageAttachment {
+  type: "image" | "file";
+  filename: string;
+  mimeType: string;
+  size: number;
+  data?: string;
+}
 
 export const messages = pgTable("messages", {
   id: serial("id").primaryKey(),
@@ -11,6 +19,7 @@ export const messages = pgTable("messages", {
     .references(() => conversations.id, { onDelete: "cascade" }),
   role: text("role").notNull(),
   content: text("content").notNull(),
+  attachments: jsonb("attachments").$type<MessageAttachment[]>(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 

@@ -3,7 +3,7 @@ import { useUser } from "@clerk/react";
 import { useGetOpenaiConversation, useCreateOpenaiConversation, getGetOpenaiConversationQueryKey, getListOpenaiConversationsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import MessageItem from "./message-item";
-import ChatInput from "./chat-input";
+import ChatInput, { type AttachedFile } from "./chat-input";
 import AuthGateModal from "@/components/auth/auth-gate-modal";
 import { useGuestMessageCount } from "@/hooks/useGuestMessageCount";
 import { Loader2, Menu } from "lucide-react";
@@ -14,13 +14,19 @@ interface ChatAreaProps {
   onOpenSidebar: () => void;
 }
 
+interface PendingMessage {
+  content: string;
+  attachments: Array<{ type: "image" | "file"; filename: string; mimeType: string; size: number; data?: string }>;
+}
+
 export default function ChatArea({ activeConversationId, onConversationCreated, onOpenSidebar }: ChatAreaProps) {
   const queryClient = useQueryClient();
   const { isSignedIn, isLoaded: isAuthLoaded } = useUser();
-  const { hasReachedLimit, increment, remaining } = useGuestMessageCount();
+  const { hasReachedLimit, increment } = useGuestMessageCount();
   const [streamingContent, setStreamingContent] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   const [showAuthGate, setShowAuthGate] = useState(false);
+  const [pendingMessage, setPendingMessage] = useState<PendingMessage | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const { data: conversation, isLoading } = useGetOpenaiConversation(
@@ -34,9 +40,11 @@ export default function ChatArea({ activeConversationId, onConversationCreated, 
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [conversation?.messages, streamingContent, isStreaming]);
+  }, [conversation?.messages, streamingContent, isStreaming, pendingMessage]);
 
-  const handleSendMessage = async (content: string) => {
+  const handleSendMessage = async (content: string, files: AttachedFile[]) => {
+    if (!content.trim() && files.length === 0) return;
+
     if (!isSignedIn && hasReachedLimit) {
       setShowAuthGate(true);
       return;
@@ -45,7 +53,7 @@ export default function ChatArea({ activeConversationId, onConversationCreated, 
     let convId = activeConversationId;
 
     if (!convId) {
-      const title = content.slice(0, 50) + (content.length > 50 ? "..." : "");
+      const title = (content || files[0]?.file.name || "New conversation").slice(0, 50);
       try {
         const newConv = await createMutation.mutateAsync({ data: { title } });
         convId = newConv.id;
@@ -57,19 +65,40 @@ export default function ChatArea({ activeConversationId, onConversationCreated, 
       }
     }
 
-    if (!isSignedIn) {
-      increment();
-    }
+    if (!isSignedIn) increment();
+
+    const pendingAttachments = files.map(af => ({
+      type: (af.file.type.startsWith("image/") ? "image" : "file") as "image" | "file",
+      filename: af.file.name,
+      mimeType: af.file.type,
+      size: af.file.size,
+      data: af.preview,
+    }));
+    setPendingMessage({ content, attachments: pendingAttachments });
 
     setIsStreaming(true);
     setStreamingContent("");
 
     try {
-      const response = await fetch(`/api/openai/conversations/${convId}/messages`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content })
-      });
+      let response: Response;
+
+      if (files.length > 0) {
+        const formData = new FormData();
+        formData.append("content", content);
+        for (const af of files) {
+          formData.append("files", af.file);
+        }
+        response = await fetch(`/api/openai/conversations/${convId}/messages`, {
+          method: "POST",
+          body: formData,
+        });
+      } else {
+        response = await fetch(`/api/openai/conversations/${convId}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content }),
+        });
+      }
 
       if (!response.body) throw new Error("No response body");
 
@@ -108,17 +137,19 @@ export default function ChatArea({ activeConversationId, onConversationCreated, 
     } finally {
       setIsStreaming(false);
       setStreamingContent("");
+      setPendingMessage(null);
       queryClient.invalidateQueries({ queryKey: getGetOpenaiConversationQueryKey(convId) });
     }
   };
 
   const isBlocked = !isSignedIn && hasReachedLimit;
+  const { remaining } = useGuestMessageCount();
 
   return (
     <div className="flex flex-col h-full w-full">
       {showAuthGate && <AuthGateModal onClose={() => setShowAuthGate(false)} />}
 
-      {/* Mobile top bar — only shown on small screens */}
+      {/* Mobile top bar */}
       <div className="flex items-center gap-3 px-4 py-3 border-b border-border/30 md:hidden shrink-0">
         <button
           onClick={onOpenSidebar}
@@ -136,7 +167,7 @@ export default function ChatArea({ activeConversationId, onConversationCreated, 
       {/* Messages area */}
       <div className="flex-1 overflow-y-auto" ref={scrollRef}>
         <div className="max-w-3xl mx-auto px-4 py-6 md:px-8 md:py-8">
-          {!activeConversationId && (
+          {!activeConversationId && !pendingMessage && (
             <div className="flex flex-col items-center justify-center text-center pt-16 md:pt-24 animate-in fade-in slide-in-from-bottom-4 duration-700">
               <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-primary/10 flex items-center justify-center mb-5 shadow-[0_0_30px_rgba(220,38,38,0.2)] p-2">
                 <img src="/logo.png" alt="RedGPT" className="w-full h-full rounded-xl object-cover" />
@@ -145,7 +176,7 @@ export default function ChatArea({ activeConversationId, onConversationCreated, 
                 How can I help you today?
               </h2>
               <p className="text-sm md:text-base text-muted-foreground max-w-sm md:max-w-md">
-                Start typing below to begin a new conversation. RedGPT is ready.
+                Chat, upload images, PDFs, spreadsheets, code files — RedGPT understands them all.
               </p>
             </div>
           )}
@@ -157,8 +188,22 @@ export default function ChatArea({ activeConversationId, onConversationCreated, 
           )}
 
           {conversation?.messages?.map((msg) => (
-            <MessageItem key={msg.id} message={msg} />
+            <MessageItem key={msg.id} message={msg as any} />
           ))}
+
+          {/* Optimistic pending message */}
+          {pendingMessage && (
+            <MessageItem
+              message={{
+                id: -2,
+                role: "user",
+                content: pendingMessage.content,
+                attachments: pendingMessage.attachments,
+                createdAt: new Date().toISOString(),
+                conversationId: activeConversationId || 0,
+              }}
+            />
+          )}
 
           {isStreaming && (
             <MessageItem
@@ -175,7 +220,7 @@ export default function ChatArea({ activeConversationId, onConversationCreated, 
         </div>
       </div>
 
-      {/* Guest message counter banner */}
+      {/* Guest countdown banner */}
       {isAuthLoaded && !isSignedIn && remaining > 0 && remaining <= 3 && (
         <div className="shrink-0 px-4 pt-2">
           <div className="max-w-3xl mx-auto">
@@ -188,7 +233,6 @@ export default function ChatArea({ activeConversationId, onConversationCreated, 
         </div>
       )}
 
-      {/* Blocked state banner */}
       {isAuthLoaded && isBlocked && (
         <div className="shrink-0 px-4 pt-2">
           <div className="max-w-3xl mx-auto">
@@ -207,7 +251,7 @@ export default function ChatArea({ activeConversationId, onConversationCreated, 
         <div className="max-w-3xl mx-auto">
           <ChatInput onSend={handleSendMessage} disabled={isStreaming || isBlocked} />
           <p className="text-center text-[11px] text-muted-foreground/50 mt-2">
-            RedGPT can make mistakes. Consider checking important information.
+            Attach images, PDFs, docs, spreadsheets, code and more · RedGPT can make mistakes
           </p>
         </div>
       </div>
