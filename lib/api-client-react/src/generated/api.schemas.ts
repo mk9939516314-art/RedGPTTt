@@ -13,6 +13,8 @@ export interface OpenaiConversation {
   id: number;
   title: string;
   model?: string | null;
+  mode?: string | null;
+  pinned?: boolean;
   userId?: string | null;
   createdAt: string;
 }
@@ -28,17 +30,28 @@ export interface OpenaiMessage {
 export interface CreateOpenaiConversationBody {
   title: string;
   model?: string;
+  mode?: string;
+}
+
+export interface UpdateOpenaiConversationBody {
+  title?: string;
+  pinned?: boolean;
+  mode?: string;
+  model?: string;
 }
 
 export interface SendOpenaiMessageBody {
   content: string;
   model?: string;
+  mode?: string;
 }
 
 export interface OpenaiConversationWithMessages {
   id: number;
   title: string;
   model?: string | null;
+  mode?: string | null;
+  pinned?: boolean;
   userId?: string | null;
   createdAt: string;
   messages: OpenaiMessage[];

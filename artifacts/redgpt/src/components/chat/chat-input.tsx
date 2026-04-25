@@ -1,13 +1,18 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, forwardRef, useImperativeHandle } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowUpIcon, Paperclip, X, FileText, FileSpreadsheet, FileCode, Image } from "lucide-react";
+import { ArrowUpIcon, Paperclip, X, FileText, FileSpreadsheet, FileCode, Image as ImageIcon, Mic, MicOff } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { useSpeechRecognition } from "@/hooks/useVoice";
 
 export interface AttachedFile {
   file: File;
   preview?: string;
   id: string;
+}
+
+export interface ChatInputHandle {
+  focus: () => void;
 }
 
 interface ChatInputProps {
@@ -16,7 +21,7 @@ interface ChatInputProps {
 }
 
 function getFileIcon(mimeType: string, filename: string) {
-  if (mimeType.startsWith("image/")) return Image;
+  if (mimeType.startsWith("image/")) return ImageIcon;
   if (mimeType === "application/pdf") return FileText;
   if (mimeType.includes("spreadsheet") || mimeType.includes("excel") || filename.endsWith(".csv") || filename.endsWith(".xlsx") || filename.endsWith(".xls")) return FileSpreadsheet;
   if (mimeType.startsWith("text/") || mimeType.includes("javascript") || mimeType.includes("json")) return FileCode;
@@ -29,11 +34,20 @@ function formatBytes(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export default function ChatInput({ onSend, disabled }: ChatInputProps) {
+const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(function ChatInput(
+  { onSend, disabled }: ChatInputProps,
+  ref
+) {
   const [content, setContent] = useState("");
   const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const lastTranscriptRef = useRef<string>("");
+  const speech = useSpeechRecognition();
+
+  useImperativeHandle(ref, () => ({
+    focus: () => textareaRef.current?.focus(),
+  }), []);
 
   const adjustHeight = () => {
     const textarea = textareaRef.current;
@@ -46,6 +60,28 @@ export default function ChatInput({ onSend, disabled }: ChatInputProps) {
   useEffect(() => {
     adjustHeight();
   }, [content]);
+
+  // Append speech transcript deltas to content
+  useEffect(() => {
+    if (!speech.isListening) return;
+    if (speech.transcript && speech.transcript !== lastTranscriptRef.current) {
+      const delta = speech.transcript.slice(lastTranscriptRef.current.length);
+      lastTranscriptRef.current = speech.transcript;
+      if (delta) {
+        setContent((prev) => (prev + delta).replace(/\s+/g, " ").replace(/^\s/, ""));
+      }
+    }
+  }, [speech.transcript, speech.isListening]);
+
+  // Stop voice on Escape
+  useEffect(() => {
+    if (!speech.isListening) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") speech.stop();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [speech.isListening, speech]);
 
   const handleFiles = useCallback((files: FileList | null) => {
     if (!files) return;
@@ -84,9 +120,12 @@ export default function ChatInput({ onSend, disabled }: ChatInputProps) {
 
   const handleSend = () => {
     if ((!content.trim() && attachedFiles.length === 0) || disabled) return;
+    if (speech.isListening) speech.stop();
     onSend(content.trim(), attachedFiles);
     setContent("");
     setAttachedFiles([]);
+    lastTranscriptRef.current = "";
+    speech.reset();
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
     }
@@ -114,14 +153,43 @@ export default function ChatInput({ onSend, disabled }: ChatInputProps) {
     }
   };
 
+  const toggleVoice = () => {
+    if (speech.isListening) {
+      speech.stop();
+    } else {
+      lastTranscriptRef.current = "";
+      speech.reset();
+      speech.start();
+    }
+  };
+
   const canSend = (content.trim().length > 0 || attachedFiles.length > 0) && !disabled;
 
   return (
     <div
-      className="flex flex-col w-full border border-border/50 bg-card shadow-sm rounded-2xl overflow-hidden focus-within:ring-1 focus-within:ring-primary/50 transition-all"
+      className={cn(
+        "flex flex-col w-full border bg-card shadow-sm rounded-2xl overflow-hidden focus-within:ring-1 focus-within:ring-primary/50 transition-all",
+        speech.isListening ? "border-primary/60 ring-1 ring-primary/40" : "border-border/50"
+      )}
       onDrop={handleDrop}
       onDragOver={handleDragOver}
     >
+      {/* Voice listening indicator */}
+      {speech.isListening && (
+        <div className="px-3 pt-2 pb-1 flex items-center gap-2 text-xs text-primary">
+          <span className="relative flex h-2 w-2">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+          </span>
+          Listening… <span className="text-muted-foreground">(press Esc or mic to stop)</span>
+        </div>
+      )}
+
+      {/* Voice error */}
+      {speech.error && !speech.isListening && (
+        <div className="px-3 pt-2 pb-1 text-xs text-destructive">{speech.error}</div>
+      )}
+
       {/* File previews */}
       {attachedFiles.length > 0 && (
         <div className="flex flex-wrap gap-2 px-3 pt-3">
@@ -193,13 +261,29 @@ export default function ChatInput({ onSend, disabled }: ChatInputProps) {
           onChange={(e) => setContent(e.target.value)}
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
-          placeholder="Message RedGPT... (attach files, images, PDFs)"
-          className="min-h-[52px] md:min-h-[56px] max-h-[180px] w-full resize-none border-0 focus-visible:ring-0 bg-transparent py-3.5 pl-10 pr-14 text-sm md:text-base"
+          placeholder={speech.isListening ? "Speak now…" : "Message RedGPT… (attach files, images, PDFs)"}
+          className="min-h-[52px] md:min-h-[56px] max-h-[180px] w-full resize-none border-0 focus-visible:ring-0 bg-transparent py-3.5 pl-10 pr-24 text-sm md:text-base"
           rows={1}
           disabled={disabled}
         />
 
-        <div className="absolute right-2 bottom-2">
+        <div className="absolute right-2 bottom-2 flex items-center gap-1.5">
+          {speech.isSupported && (
+            <button
+              onClick={toggleVoice}
+              disabled={disabled}
+              className={cn(
+                "h-9 w-9 md:h-10 md:w-10 rounded-xl flex items-center justify-center transition-all",
+                speech.isListening
+                  ? "bg-primary/20 text-primary border border-primary/40 animate-pulse"
+                  : "bg-secondary/60 text-muted-foreground hover:text-foreground hover:bg-secondary",
+                disabled && "opacity-40 cursor-not-allowed"
+              )}
+              title={speech.isListening ? "Stop listening" : "Voice input"}
+            >
+              {speech.isListening ? <MicOff className="w-4 h-4 md:w-5 md:h-5" /> : <Mic className="w-4 h-4 md:w-5 md:h-5" />}
+            </button>
+          )}
           <Button
             size="icon"
             onClick={handleSend}
@@ -212,4 +296,6 @@ export default function ChatInput({ onSend, disabled }: ChatInputProps) {
       </div>
     </div>
   );
-}
+});
+
+export default ChatInput;

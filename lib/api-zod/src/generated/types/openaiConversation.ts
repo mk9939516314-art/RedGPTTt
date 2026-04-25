@@ -10,6 +10,8 @@ export interface OpenaiConversation {
   id: number;
   title: string;
   model?: string | null;
+  mode?: string | null;
+  pinned?: boolean;
   userId?: string | null;
   createdAt: Date;
 }

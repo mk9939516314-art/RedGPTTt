@@ -1,8 +1,13 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { FileText, FileSpreadsheet, FileCode, Download, Copy, Check, Trash2, RefreshCw } from "lucide-react";
+import {
+  FileText, FileSpreadsheet, FileCode, Download,
+  Copy, Check, Trash2, RefreshCw, Pencil, X,
+  Volume2, Square,
+} from "lucide-react";
+import { useSpeechSynthesis } from "@/hooks/useVoice";
 
 interface MessageAttachment {
   type: "image" | "file";
@@ -27,6 +32,7 @@ interface MessageItemProps {
   isLast?: boolean;
   onRegenerate?: () => void;
   onDelete?: (id: number) => void;
+  onEdit?: (id: number, newContent: string) => void;
 }
 
 function formatBytes(bytes: number) {
@@ -128,10 +134,25 @@ function CodeBlock({ inline, className, children }: CodeBlockProps) {
   );
 }
 
-export default function MessageItem({ message, isStreaming, isLast, onRegenerate, onDelete }: MessageItemProps) {
+export default function MessageItem({ message, isStreaming, isLast, onRegenerate, onDelete, onEdit }: MessageItemProps) {
   const [copied, setCopied] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editValue, setEditValue] = useState(message.content);
+  const editRef = useRef<HTMLTextAreaElement>(null);
+  const { speak, stop, speakingMessageId } = useSpeechSynthesis();
+  const isSpeaking = speakingMessageId === message.id;
+
   const isUser = message.role === "user";
   const attachments = message.attachments as MessageAttachment[] | null | undefined;
+
+  useEffect(() => {
+    if (editing && editRef.current) {
+      editRef.current.focus();
+      editRef.current.setSelectionRange(editValue.length, editValue.length);
+      editRef.current.style.height = "auto";
+      editRef.current.style.height = `${editRef.current.scrollHeight}px`;
+    }
+  }, [editing]);
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(message.content);
@@ -143,7 +164,44 @@ export default function MessageItem({ message, isStreaming, isLast, onRegenerate
     if (onDelete && message.id > 0) onDelete(message.id);
   };
 
-  const showActions = !isStreaming && message.id > 0;
+  const handleStartEdit = () => {
+    setEditValue(message.content);
+    setEditing(true);
+  };
+
+  const handleCancelEdit = () => {
+    setEditing(false);
+    setEditValue(message.content);
+  };
+
+  const handleSaveEdit = () => {
+    const trimmed = editValue.trim();
+    if (!trimmed || trimmed === message.content) {
+      setEditing(false);
+      return;
+    }
+    if (onEdit && message.id > 0) {
+      onEdit(message.id, trimmed);
+    }
+    setEditing(false);
+  };
+
+  const handleEditKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      handleCancelEdit();
+    } else if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSaveEdit();
+    }
+  };
+
+  const handleSpeak = () => {
+    if (isSpeaking) stop();
+    else speak(message.content, message.id);
+  };
+
+  const showActions = !isStreaming && message.id > 0 && !editing;
 
   return (
     <div className={cn(
@@ -174,7 +232,7 @@ export default function MessageItem({ message, isStreaming, isLast, onRegenerate
           )}
 
           {/* Attachments */}
-          {attachments && attachments.length > 0 && (
+          {attachments && attachments.length > 0 && !editing && (
             <div className={cn("flex flex-wrap gap-2 mb-2", isUser && "justify-end")}>
               {attachments.map((att, i) => (
                 <AttachmentDisplay key={i} attachment={att} />
@@ -182,40 +240,74 @@ export default function MessageItem({ message, isStreaming, isLast, onRegenerate
             </div>
           )}
 
-          {/* Text content */}
-          {message.content && message.content !== "[File attachment]" && (
-            <div className={cn(
-              "prose prose-sm dark:prose-invert max-w-none break-words text-sm md:text-base",
-              "prose-pre:p-0 prose-pre:bg-transparent prose-pre:my-0",
-              "prose-code:before:content-none prose-code:after:content-none",
-              isUser && "prose-p:leading-relaxed"
-            )}>
-              {isUser ? (
-                <p className="whitespace-pre-wrap m-0">{message.content}</p>
-              ) : (
-                <ReactMarkdown
-                  remarkPlugins={[remarkGfm]}
-                  components={{
-                    code: CodeBlock as any,
-                  }}
+          {/* EDITING UI */}
+          {editing ? (
+            <div className="space-y-2">
+              <textarea
+                ref={editRef}
+                value={editValue}
+                onChange={(e) => {
+                  setEditValue(e.target.value);
+                  if (editRef.current) {
+                    editRef.current.style.height = "auto";
+                    editRef.current.style.height = `${editRef.current.scrollHeight}px`;
+                  }
+                }}
+                onKeyDown={handleEditKey}
+                className="w-full bg-background/60 border border-border rounded-lg px-3 py-2 text-sm md:text-base resize-none focus:outline-none focus:ring-2 focus:ring-primary/40 min-h-[60px]"
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  onClick={handleCancelEdit}
+                  className="px-3 py-1.5 rounded-md text-xs font-medium hover:bg-muted text-muted-foreground transition-colors"
                 >
-                  {message.content || (isStreaming ? "▍" : "")}
-                </ReactMarkdown>
-              )}
-              {isStreaming && message.content && <span className="inline-block w-1 h-4 bg-primary ml-0.5 animate-pulse" />}
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSaveEdit}
+                  disabled={!editValue.trim() || editValue.trim() === message.content}
+                  className="px-3 py-1.5 rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Save & Submit
+                </button>
+              </div>
             </div>
-          )}
+          ) : (
+            <>
+              {message.content && message.content !== "[File attachment]" && (
+                <div className={cn(
+                  "prose prose-sm dark:prose-invert max-w-none break-words text-sm md:text-base",
+                  "prose-pre:p-0 prose-pre:bg-transparent prose-pre:my-0",
+                  "prose-code:before:content-none prose-code:after:content-none",
+                  isUser && "prose-p:leading-relaxed"
+                )}>
+                  {isUser ? (
+                    <p className="whitespace-pre-wrap m-0">{message.content}</p>
+                  ) : (
+                    <ReactMarkdown
+                      remarkPlugins={[remarkGfm]}
+                      components={{
+                        code: CodeBlock as any,
+                      }}
+                    >
+                      {message.content || (isStreaming ? "▍" : "")}
+                    </ReactMarkdown>
+                  )}
+                  {isStreaming && message.content && <span className="inline-block w-1 h-4 bg-primary ml-0.5 animate-pulse" />}
+                </div>
+              )}
 
-          {/* File-only message with no text */}
-          {message.content === "[File attachment]" && (!attachments || attachments.length === 0) && (
-            <p className="text-sm text-muted-foreground italic">File attached</p>
+              {message.content === "[File attachment]" && (!attachments || attachments.length === 0) && (
+                <p className="text-sm text-muted-foreground italic">File attached</p>
+              )}
+            </>
           )}
         </div>
 
         {/* Action buttons row */}
         {showActions && (
           <div className={cn(
-            "flex items-center gap-1.5 mt-2 px-1 opacity-0 group-hover:opacity-100 transition-opacity",
+            "flex items-center gap-1.5 mt-2 px-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity",
             isUser ? "justify-end" : "justify-start"
           )}>
             <button
@@ -225,6 +317,32 @@ export default function MessageItem({ message, isStreaming, isLast, onRegenerate
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
             </button>
+
+            {/* TTS for assistant messages */}
+            {!isUser && (
+              <button
+                onClick={handleSpeak}
+                className={cn(
+                  "w-7 h-7 rounded-full flex items-center justify-center bg-secondary/60 hover:bg-secondary transition-all",
+                  isSpeaking ? "text-primary" : "text-muted-foreground hover:text-foreground"
+                )}
+                title={isSpeaking ? "Stop reading" : "Read aloud"}
+              >
+                {isSpeaking ? <Square className="w-3 h-3 fill-current" /> : <Volume2 className="w-3.5 h-3.5" />}
+              </button>
+            )}
+
+            {/* Edit user messages */}
+            {isUser && onEdit && (
+              <button
+                onClick={handleStartEdit}
+                className="w-7 h-7 rounded-full flex items-center justify-center bg-secondary/60 hover:bg-secondary text-muted-foreground hover:text-foreground transition-all"
+                title="Edit message"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+              </button>
+            )}
+
             {!isUser && isLast && onRegenerate && (
               <button
                 onClick={onRegenerate}

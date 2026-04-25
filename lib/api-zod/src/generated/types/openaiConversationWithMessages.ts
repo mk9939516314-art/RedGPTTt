@@ -11,6 +11,8 @@ export interface OpenaiConversationWithMessages {
   id: number;
   title: string;
   model?: string | null;
+  mode?: string | null;
+  pinned?: boolean;
   userId?: string | null;
   createdAt: Date;
   messages: OpenaiMessage[];

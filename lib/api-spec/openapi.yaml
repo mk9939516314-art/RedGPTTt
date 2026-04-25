@@ -107,6 +107,29 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OpenaiError"
+    patch:
+      operationId: updateOpenaiConversation
+      tags: [openai]
+      summary: Update conversation (rename / pin / mode)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOpenaiConversationBody"
+      responses:
+        "200":
+          description: Updated conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenaiConversation"
   /openai/conversations/{id}/messages:
     get:
       operationId: listOpenaiMessages
@@ -167,6 +190,11 @@ components:
         model:
           type: string
           nullable: true
+        mode:
+          type: string
+          nullable: true
+        pinned:
+          type: boolean
         userId:
           type: string
           nullable: true
@@ -204,14 +232,29 @@ components:
           type: string
         model:
           type: string
+        mode:
+          type: string
       required:
         - title
+    UpdateOpenaiConversationBody:
+      type: object
+      properties:
+        title:
+          type: string
+        pinned:
+          type: boolean
+        mode:
+          type: string
+        model:
+          type: string
     SendOpenaiMessageBody:
       type: object
       properties:
         content:
           type: string
         model:
+          type: string
+        mode:
           type: string
       required:
         - content
@@ -225,6 +268,11 @@ components:
         model:
           type: string
           nullable: true
+        mode:
+          type: string
+          nullable: true
+        pinned:
+          type: boolean
         userId:
           type: string
           nullable: true

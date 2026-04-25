@@ -1,11 +1,19 @@
-import { useState, useMemo } from "react";
-import { useListOpenaiConversations, useDeleteOpenaiConversation, getListOpenaiConversationsQueryKey } from "@workspace/api-client-react";
+import { useState, useMemo, useRef, useEffect } from "react";
+import {
+  useListOpenaiConversations,
+  useDeleteOpenaiConversation,
+  useUpdateOpenaiConversation,
+  getListOpenaiConversationsQueryKey,
+} from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useUser, useClerk } from "@clerk/react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PlusIcon, Trash2, MessageSquare, Loader2, X, LogIn, LogOut, User, ImageIcon, Search, Sun, Moon } from "lucide-react";
+import {
+  PlusIcon, Trash2, MessageSquare, Loader2, X, LogIn, LogOut,
+  User, ImageIcon, Search, Sun, Moon, Pin, PinOff, Pencil, Check,
+} from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/hooks/useTheme";
@@ -19,8 +27,13 @@ interface SidebarProps {
 export default function Sidebar({ activeConversationId, onSelectConversation, onClose }: SidebarProps) {
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
+  const [renamingId, setRenamingId] = useState<number | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const renameRef = useRef<HTMLInputElement>(null);
+
   const { data: conversations, isLoading } = useListOpenaiConversations();
   const deleteMutation = useDeleteOpenaiConversation();
+  const updateMutation = useUpdateOpenaiConversation();
   const { user, isSignedIn, isLoaded } = useUser();
   const { signOut } = useClerk();
   const { theme, toggleTheme } = useTheme();
@@ -33,8 +46,26 @@ export default function Sidebar({ activeConversationId, onSelectConversation, on
     return conversations.filter((c: any) => (c.title || "").toLowerCase().includes(q));
   }, [conversations, searchQuery]);
 
+  const { pinned, others } = useMemo(() => {
+    const p: any[] = [];
+    const o: any[] = [];
+    for (const c of filteredConversations as any[]) {
+      if (c.pinned) p.push(c);
+      else o.push(c);
+    }
+    return { pinned: p, others: o };
+  }, [filteredConversations]);
+
+  useEffect(() => {
+    if (renamingId !== null && renameRef.current) {
+      renameRef.current.focus();
+      renameRef.current.select();
+    }
+  }, [renamingId]);
+
   const handleDelete = (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
+    if (!confirm("Delete this conversation?")) return;
     deleteMutation.mutate({ id }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListOpenaiConversationsQueryKey() });
@@ -45,11 +76,125 @@ export default function Sidebar({ activeConversationId, onSelectConversation, on
     });
   };
 
+  const handleTogglePin = (e: React.MouseEvent, id: number, current: boolean) => {
+    e.stopPropagation();
+    updateMutation.mutate({ id, data: { pinned: !current } }, {
+      onSuccess: () => queryClient.invalidateQueries({ queryKey: getListOpenaiConversationsQueryKey() }),
+    });
+  };
+
+  const handleStartRename = (e: React.MouseEvent, conv: any) => {
+    e.stopPropagation();
+    setRenamingId(conv.id);
+    setRenameValue(conv.title || "");
+  };
+
+  const submitRename = (id: number) => {
+    const next = renameValue.trim();
+    if (!next) {
+      setRenamingId(null);
+      return;
+    }
+    updateMutation.mutate({ id, data: { title: next } }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListOpenaiConversationsQueryKey() });
+        setRenamingId(null);
+      },
+      onError: () => setRenamingId(null),
+    });
+  };
+
+  const handleRenameKey = (e: React.KeyboardEvent<HTMLInputElement>, id: number) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      submitRename(id);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      setRenamingId(null);
+    }
+  };
+
   const handleSignOut = async () => {
     await signOut();
     queryClient.clear();
     setLocation("/");
   };
+
+  const renderItem = (conv: any) => (
+    <div
+      key={conv.id}
+      onClick={() => renamingId === null && onSelectConversation(conv.id)}
+      className={cn(
+        "group relative flex flex-col gap-1 p-3 rounded-lg cursor-pointer transition-all duration-200",
+        activeConversationId === conv.id
+          ? "bg-primary/10 border border-primary/20 shadow-sm"
+          : "hover:bg-sidebar-accent text-sidebar-foreground border border-transparent"
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          {conv.pinned ? (
+            <Pin className="w-3.5 h-3.5 text-primary shrink-0" />
+          ) : (
+            <MessageSquare className={cn("w-4 h-4 shrink-0", activeConversationId === conv.id ? "text-primary" : "text-muted-foreground")} />
+          )}
+          {renamingId === conv.id ? (
+            <input
+              ref={renameRef}
+              value={renameValue}
+              onChange={(e) => setRenameValue(e.target.value)}
+              onClick={(e) => e.stopPropagation()}
+              onBlur={() => submitRename(conv.id)}
+              onKeyDown={(e) => handleRenameKey(e, conv.id)}
+              className="flex-1 bg-background border border-primary/40 rounded px-1.5 py-0.5 text-sm font-medium focus:outline-none focus:ring-1 focus:ring-primary/50"
+              maxLength={120}
+            />
+          ) : (
+            <span className="truncate text-sm font-medium" title={conv.title}>
+              {conv.title || "New Conversation"}
+            </span>
+          )}
+        </div>
+        {renamingId === conv.id ? (
+          <button
+            onClick={(e) => { e.stopPropagation(); submitRename(conv.id); }}
+            className="p-1 rounded hover:bg-primary/20 text-primary shrink-0"
+            aria-label="Save rename"
+          >
+            <Check className="w-3.5 h-3.5" />
+          </button>
+        ) : (
+          <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+            <button
+              onClick={(e) => handleTogglePin(e, conv.id, conv.pinned)}
+              className="p-1 rounded hover:bg-primary/15 text-muted-foreground hover:text-primary transition-all"
+              title={conv.pinned ? "Unpin" : "Pin to top"}
+            >
+              {conv.pinned ? <PinOff className="w-3.5 h-3.5" /> : <Pin className="w-3.5 h-3.5" />}
+            </button>
+            <button
+              onClick={(e) => handleStartRename(e, conv)}
+              className="p-1 rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-all"
+              title="Rename"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={(e) => handleDelete(e, conv.id)}
+              className="p-1 hover:bg-destructive/20 hover:text-destructive rounded text-muted-foreground transition-all"
+              disabled={deleteMutation.isPending}
+              title="Delete"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
+      <span className="text-[10px] text-muted-foreground pl-6">
+        {formatDistanceToNow(new Date(conv.createdAt), { addSuffix: true })}
+      </span>
+    </div>
+  );
 
   return (
     <aside className="w-full h-full flex flex-col bg-sidebar border-r border-sidebar-border">
@@ -136,37 +281,22 @@ export default function Sidebar({ activeConversationId, onSelectConversation, on
             {searchQuery ? "No matching chats" : "No conversations yet"}
           </div>
         ) : (
-          filteredConversations.map((conv: any) => (
-            <div
-              key={conv.id}
-              onClick={() => onSelectConversation(conv.id)}
-              className={cn(
-                "group relative flex flex-col gap-1 p-3 rounded-lg cursor-pointer transition-all duration-200",
-                activeConversationId === conv.id
-                  ? "bg-primary/10 border border-primary/20 shadow-sm"
-                  : "hover:bg-sidebar-accent text-sidebar-foreground border border-transparent"
-              )}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <MessageSquare className={cn("w-4 h-4 shrink-0", activeConversationId === conv.id ? "text-primary" : "text-muted-foreground")} />
-                  <span className="truncate text-sm font-medium">
-                    {conv.title || "New Conversation"}
-                  </span>
+          <>
+            {pinned.length > 0 && (
+              <>
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold px-2 pt-1 pb-0.5">
+                  Pinned
                 </div>
-                <button
-                  onClick={(e) => handleDelete(e, conv.id)}
-                  className="opacity-0 group-hover:opacity-100 p-1 hover:bg-destructive/20 hover:text-destructive rounded text-muted-foreground transition-all shrink-0"
-                  disabled={deleteMutation.isPending}
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-              <span className="text-[10px] text-muted-foreground pl-6">
-                {formatDistanceToNow(new Date(conv.createdAt), { addSuffix: true })}
-              </span>
-            </div>
-          ))
+                {pinned.map(renderItem)}
+                {others.length > 0 && (
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold px-2 pt-3 pb-0.5">
+                    Recent
+                  </div>
+                )}
+              </>
+            )}
+            {others.map(renderItem)}
+          </>
         )}
       </div>
 

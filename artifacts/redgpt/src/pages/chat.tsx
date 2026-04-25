@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import Sidebar from "@/components/chat/sidebar";
 import ChatArea from "@/components/chat/chat-area";
 
@@ -10,6 +10,15 @@ export default function ChatPage() {
     setActiveConversationId(id);
     setSidebarOpen(false);
   };
+
+  const handleNewChat = useCallback(() => {
+    setActiveConversationId(null);
+    setSidebarOpen(false);
+  }, []);
+
+  const handleToggleSidebar = useCallback(() => {
+    setSidebarOpen((v) => !v);
+  }, []);
 
   return (
     <div className="flex h-[100dvh] w-full overflow-hidden bg-background text-foreground">
@@ -40,7 +49,8 @@ export default function ChatPage() {
         <ChatArea
           activeConversationId={activeConversationId}
           onConversationCreated={setActiveConversationId}
-          onOpenSidebar={() => setSidebarOpen(true)}
+          onOpenSidebar={handleToggleSidebar}
+          onNewChat={handleNewChat}
         />
       </main>
     </div>

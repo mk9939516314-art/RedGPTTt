@@ -31,6 +31,8 @@ export const ListOpenaiConversationsResponseItem = zod.object({
   id: zod.number(),
   title: zod.string(),
   model: zod.string().nullish(),
+  mode: zod.string().nullish(),
+  pinned: zod.boolean().optional(),
   userId: zod.string().nullish(),
   createdAt: zod.coerce.date(),
 });
@@ -44,6 +46,7 @@ export const ListOpenaiConversationsResponse = zod.array(
 export const CreateOpenaiConversationBody = zod.object({
   title: zod.string(),
   model: zod.string().optional(),
+  mode: zod.string().optional(),
 });
 
 /**
@@ -57,6 +60,8 @@ export const GetOpenaiConversationResponse = zod.object({
   id: zod.number(),
   title: zod.string(),
   model: zod.string().nullish(),
+  mode: zod.string().nullish(),
+  pinned: zod.boolean().optional(),
   userId: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   messages: zod.array(
@@ -75,6 +80,30 @@ export const GetOpenaiConversationResponse = zod.object({
  */
 export const DeleteOpenaiConversationParams = zod.object({
   id: zod.coerce.number(),
+});
+
+/**
+ * @summary Update conversation (rename / pin / mode)
+ */
+export const UpdateOpenaiConversationParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateOpenaiConversationBody = zod.object({
+  title: zod.string().optional(),
+  pinned: zod.boolean().optional(),
+  mode: zod.string().optional(),
+  model: zod.string().optional(),
+});
+
+export const UpdateOpenaiConversationResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  model: zod.string().nullish(),
+  mode: zod.string().nullish(),
+  pinned: zod.boolean().optional(),
+  userId: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
 });
 
 /**
@@ -105,4 +134,5 @@ export const SendOpenaiMessageParams = zod.object({
 export const SendOpenaiMessageBody = zod.object({
   content: zod.string(),
   model: zod.string().optional(),
+  mode: zod.string().optional(),
 });
