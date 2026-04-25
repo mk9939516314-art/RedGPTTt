@@ -2,14 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
   "buildCommand": "npm install && npm run build",
-  "outputDirectory": "artifacts/redgpt/dist/public",
   "installCommand": "npm install",
   "builds": [
     {
       "src": "artifacts/api-server/dist/index.mjs",
       "use": "@vercel/node",
       "config": {
-        "maxLambdaSize": "50mb",
         "includeFiles": "artifacts/redgpt/dist/public/**"
       }
     },

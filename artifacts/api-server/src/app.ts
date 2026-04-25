@@ -39,7 +39,27 @@ app.use(cors({ credentials: true, origin: true }));
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
-app.use(clerkMiddleware());
+// Clerk auth is OPTIONAL. Only mount the middleware when keys are configured;
+// otherwise requests pass through anonymously (routes that need auth check
+// `getAuth(req)?.userId` and respond accordingly).
+const clerkConfigured = Boolean(
+  process.env.CLERK_PUBLISHABLE_KEY ||
+    process.env.VITE_CLERK_PUBLISHABLE_KEY ||
+    process.env.CLERK_SECRET_KEY,
+);
+
+if (clerkConfigured) {
+  // The Clerk SDK reads CLERK_PUBLISHABLE_KEY (not VITE_CLERK_PUBLISHABLE_KEY).
+  // Mirror the VITE_ value into the bare name if only the VITE_ one was provided.
+  if (!process.env.CLERK_PUBLISHABLE_KEY && process.env.VITE_CLERK_PUBLISHABLE_KEY) {
+    process.env.CLERK_PUBLISHABLE_KEY = process.env.VITE_CLERK_PUBLISHABLE_KEY;
+  }
+  app.use(clerkMiddleware());
+} else {
+  logger.warn(
+    "Clerk env vars not set — running in anonymous/guest mode (no sign-in)",
+  );
+}
 
 // All API routes are mounted under /api so they don't collide with the SPA's client-side routes.
 app.use("/api", router);

@@ -29,16 +29,24 @@ runs Node 20+.
 Copy [`.env.example`](./.env.example) into `.env` (local) or set them on your
 host. The minimum needed to boot:
 
-| Variable                         | Required? | Purpose                                              |
-| -------------------------------- | --------- | ---------------------------------------------------- |
-| `PORT`                           | yes       | Port the Express server listens on (host injects)   |
-| `NODE_ENV`                       | yes       | Set to `production` for production deploys           |
-| `DATABASE_URL`                   | yes       | Postgres connection string (chat history)            |
-| `SESSION_SECRET`                 | yes       | Random 32+ char string                               |
-| `AI_INTEGRATIONS_OPENAI_API_KEY` | yes       | OpenAI API key (chat, vision, DALL-E)                |
-| `AI_INTEGRATIONS_GEMINI_API_KEY` | optional  | Google Gemini API key (only needed for Gemini model) |
-| `VITE_CLERK_PUBLISHABLE_KEY`     | optional  | Clerk publishable key (sign-in)                      |
-| `CLERK_SECRET_KEY`               | optional  | Clerk secret key (sign-in)                           |
+| Variable                     | Required? | Purpose                                              |
+| ---------------------------- | --------- | ---------------------------------------------------- |
+| `PORT`                       | yes       | Port the Express server listens on (host injects)   |
+| `NODE_ENV`                   | yes       | Set to `production` for production deploys           |
+| `DATABASE_URL`               | yes\*     | Postgres connection string (chat history)            |
+| `SESSION_SECRET`             | yes       | Random 32+ char string                               |
+| `OPENAI_API_KEY`             | yes\*     | OpenAI API key (chat, vision, DALL-E)                |
+| `GEMINI_API_KEY`             | optional  | Google Gemini API key (only needed for Gemini model) |
+| `VITE_CLERK_PUBLISHABLE_KEY` | optional  | Clerk publishable key (sign-in)                      |
+| `CLERK_SECRET_KEY`           | optional  | Clerk secret key (sign-in)                           |
+
+\* Marked "yes" but the server **boots** without them — `/api/healthz` and
+the SPA will still respond. Endpoints that need them return a clear error
+message instead of crashing the process. This means you can deploy first
+and add secrets second.
+
+The legacy names `AI_INTEGRATIONS_OPENAI_API_KEY` and
+`AI_INTEGRATIONS_GEMINI_API_KEY` are also accepted (used inside Replit).
 
 If you skip Clerk, the app still runs — users just stay in guest mode
 (limited free messages, no saved history).
