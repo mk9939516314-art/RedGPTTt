@@ -28,7 +28,8 @@
     "pino": "^9",
     "pino-http": "^10",
     "xlsx": "^0.18.5",
-    "@workspace/integrations-gemini-ai": "workspace:*"
+    "@workspace/integrations-gemini-ai": "workspace:*",
+    "@google/genai": "^1.44.0"
   },
   "devDependencies": {
     "@types/cookie-parser": "^1.4.10",

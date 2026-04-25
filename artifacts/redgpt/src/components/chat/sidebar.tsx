@@ -1,11 +1,14 @@
+import { useState, useMemo } from "react";
 import { useListOpenaiConversations, useDeleteOpenaiConversation, getListOpenaiConversationsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useUser, useClerk } from "@clerk/react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
-import { PlusIcon, Trash2, MessageSquare, Loader2, X, LogIn, LogOut, User, ImageIcon } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { PlusIcon, Trash2, MessageSquare, Loader2, X, LogIn, LogOut, User, ImageIcon, Search, Sun, Moon } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
+import { useTheme } from "@/hooks/useTheme";
 
 interface SidebarProps {
   activeConversationId: number | null;
@@ -15,11 +18,20 @@ interface SidebarProps {
 
 export default function Sidebar({ activeConversationId, onSelectConversation, onClose }: SidebarProps) {
   const queryClient = useQueryClient();
+  const [searchQuery, setSearchQuery] = useState("");
   const { data: conversations, isLoading } = useListOpenaiConversations();
   const deleteMutation = useDeleteOpenaiConversation();
   const { user, isSignedIn, isLoaded } = useUser();
   const { signOut } = useClerk();
+  const { theme, toggleTheme } = useTheme();
   const [, setLocation] = useLocation();
+
+  const filteredConversations = useMemo(() => {
+    if (!conversations) return [];
+    if (!searchQuery.trim()) return conversations;
+    const q = searchQuery.toLowerCase();
+    return conversations.filter((c: any) => (c.title || "").toLowerCase().includes(q));
+  }, [conversations, searchQuery]);
 
   const handleDelete = (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
@@ -47,13 +59,22 @@ export default function Sidebar({ activeConversationId, onSelectConversation, on
           <img src="/logo.png" alt="RedGPT" className="w-7 h-7 rounded-lg object-cover" />
           <span>RedGPT</span>
         </div>
-        <button
-          onClick={onClose}
-          className="md:hidden p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-sidebar-accent transition-colors"
-          aria-label="Close sidebar"
-        >
-          <X className="w-5 h-5" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={toggleTheme}
+            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-sidebar-accent transition-colors md:hidden"
+            aria-label="Toggle theme"
+          >
+            {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+          <button
+            onClick={onClose}
+            className="md:hidden p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-sidebar-accent transition-colors"
+            aria-label="Close sidebar"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
       </div>
 
       {/* Navigation buttons */}
@@ -76,25 +97,53 @@ export default function Sidebar({ activeConversationId, onSelectConversation, on
         </button>
       </div>
 
+      {/* Search bar */}
+      {isSignedIn && (
+        <div className="px-3 pb-2 shrink-0">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+            <Input
+              type="text"
+              placeholder="Search chats..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-8 h-8 text-sm bg-sidebar-accent/50 border-sidebar-border/50 placeholder:text-muted-foreground/60 focus-visible:ring-1 focus-visible:ring-primary/40"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Conversation list */}
       <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1">
-        {isLoading ? (
+        {!isSignedIn && isLoaded ? (
+          <div className="text-center p-4 text-xs text-muted-foreground/70 mt-2">
+            Sign in to save your chat history
+          </div>
+        ) : isLoading ? (
           <div className="flex justify-center p-4">
             <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
           </div>
-        ) : conversations?.length === 0 ? (
+        ) : filteredConversations.length === 0 ? (
           <div className="text-center p-4 text-sm text-muted-foreground mt-4">
-            No conversations yet
+            {searchQuery ? "No matching chats" : "No conversations yet"}
           </div>
         ) : (
-          conversations?.map((conv) => (
+          filteredConversations.map((conv: any) => (
             <div
               key={conv.id}
               onClick={() => onSelectConversation(conv.id)}
               className={cn(
                 "group relative flex flex-col gap-1 p-3 rounded-lg cursor-pointer transition-all duration-200",
                 activeConversationId === conv.id
-                  ? "bg-primary/10 text-primary-foreground border border-primary/20 shadow-sm"
+                  ? "bg-primary/10 border border-primary/20 shadow-sm"
                   : "hover:bg-sidebar-accent text-sidebar-foreground border border-transparent"
               )}
             >
@@ -154,7 +203,7 @@ export default function Sidebar({ activeConversationId, onSelectConversation, on
               onClick={() => setLocation("/sign-in")}
               className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-sidebar-accent transition-colors text-muted-foreground hover:text-foreground"
             >
-              <div className="w-8 h-8 rounded-full bg-zinc-800 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center shrink-0">
                 <LogIn className="w-4 h-4" />
               </div>
               <span className="text-sm font-medium">Sign in</span>

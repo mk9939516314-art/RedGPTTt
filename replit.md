@@ -19,10 +19,23 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 ## Artifacts
 
 ### `artifacts/redgpt` — RedGPT AI Chatbot (React + Vite, served at `/`)
-- Dark-themed AI chatbot with red accent, sidebar conversations, streaming responses
-- Uses OpenAI gpt-5.2 via Replit AI Integrations (no user API key needed)
-- Markdown rendering with react-markdown + remark-gfm
-- Conversations and messages persisted in PostgreSQL
+- ChatGPT-style AI chatbot with red accent, sidebar conversations, streaming responses
+- **Multi-model**: OpenAI GPT-5.2 + Google Gemini 3 Flash, switchable via header dropdown
+- **Auth**: Clerk (sign-in optional, guests get 5 free messages, then must sign in)
+- **Per-user history**: Conversations isolated by Clerk userId (server-enforced via `getAuth(req)`)
+- **Image Studio** (`/image-studio`): DALL-E 3 image generation with style + size presets
+- **Theme**: Light/dark toggle, persisted in localStorage
+- **Message actions**: Copy, Regenerate (last AI msg), Delete — circular buttons
+- **Search**: Filter conversations by title in sidebar
+- **Export**: Download chat as plain text from header
+- **File attachments**: Images, PDFs (pdf-parse), CSV/XLSX, code files — analyzed inline
+- Markdown rendering with react-markdown + remark-gfm + per-language code blocks with copy
+- Conversations and messages persisted in PostgreSQL with `userId` + `model` columns
+
+### `artifacts/api-server` — Express API Server
+- Routes under `/api`: `/openai/conversations` (CRUD + streaming + regenerate + export), `/images/generate`
+- Streaming via Server-Sent Events (`data: {...}\n\n`)
+- Multi-model routing: model starts with `gemini` → uses `@google/genai`, else OpenAI
 
 ## Structure
 
