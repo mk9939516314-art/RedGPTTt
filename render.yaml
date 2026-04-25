@@ -1,0 +1,50 @@
+# Render deployment manifest for RedGPT.
+# Push to a GitHub repo and create a new Render Blueprint pointing at this file.
+# Docs: https://render.com/docs/blueprint-spec
+
+services:
+  - type: web
+    name: redgpt
+    runtime: node
+    plan: starter
+    region: oregon
+    branch: main
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "20"
+      # Generated automatically — used for session cookies.
+      - key: SESSION_SECRET
+        generateValue: true
+      # Connect a Render Postgres instance: create one in the Render dashboard
+      # then paste its Internal Database URL here, OR uncomment the
+      # `fromDatabase` block below to bind it automatically.
+      - key: DATABASE_URL
+        sync: false
+      # - key: DATABASE_URL
+      #   fromDatabase:
+      #     name: redgpt-postgres
+      #     property: connectionString
+
+      # Set these in the Render dashboard (Environment tab):
+      - key: AI_INTEGRATIONS_OPENAI_API_KEY
+        sync: false
+      - key: AI_INTEGRATIONS_GEMINI_API_KEY
+        sync: false
+      - key: VITE_CLERK_PUBLISHABLE_KEY
+        sync: false
+      - key: CLERK_SECRET_KEY
+        sync: false
+
+# Optional: managed Postgres provisioned alongside the web service.
+# Uncomment if you want Render to create the DB for you.
+# databases:
+#   - name: redgpt-postgres
+#     plan: starter
+#     databaseName: redgpt
+#     user: redgpt

@@ -4,27 +4,18 @@ import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 
+// Dev server port — required only when running `vite` (dev/preview), not for `vite build`.
+// Falls back to 5173 (Vite default) if not provided.
 const rawPort = process.env.PORT;
+const port = rawPort ? Number(rawPort) : 5173;
 
-if (!rawPort) {
-  throw new Error(
-    "PORT environment variable is required but was not provided.",
-  );
-}
-
-const port = Number(rawPort);
-
-if (Number.isNaN(port) || port <= 0) {
+if (rawPort && (Number.isNaN(port) || port <= 0)) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-const basePath = process.env.BASE_PATH;
-
-if (!basePath) {
-  throw new Error(
-    "BASE_PATH environment variable is required but was not provided.",
-  );
-}
+// Public base path. Replit dev sets this to "/redgpt/" so the iframe proxy works.
+// Production deploys (Render/Vercel/self-host) serve at "/" by default.
+const basePath = process.env.BASE_PATH || "/";
 
 export default defineConfig({
   base: basePath,

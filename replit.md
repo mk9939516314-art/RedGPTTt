@@ -33,9 +33,24 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - Conversations and messages persisted in PostgreSQL with `userId` + `model` columns
 
 ### `artifacts/api-server` — Express API Server
-- Routes under `/api`: `/openai/conversations` (CRUD + streaming + regenerate + export), `/images/generate`
+- Routes under `/api`: `/openai/conversations` (CRUD + streaming + regenerate + export), `/images/generate`, `/healthz`
 - Streaming via Server-Sent Events (`data: {...}\n\n`)
 - Multi-model routing: model starts with `gemini` → uses `@google/genai`, else OpenAI
+- **Production mode**: also serves the built React SPA from `artifacts/redgpt/dist/public/` with SPA fallback (regex excludes `/api` and `/assets`), so a single Node process serves both API + UI on `$PORT`. Static asset paths (`/assets/*`) cached 1y, `index.html` no-cache.
+- Global error handler returns JSON; `unhandledRejection` and `uncaughtException` are logged, never crash the server.
+
+## Portable deployment (Render / Vercel / VPS)
+
+Root scripts (`npm install`, `npm run build`, `npm start`) work on any Node 20+ host:
+- `preinstall` runs `scripts/ensure-pnpm.mjs` — bootstraps pnpm via corepack so npm-driven hosts (Render default) install the workspace correctly.
+- `build` builds the Vite frontend (with `BASE_PATH=/` default) then esbuilds the API server bundle.
+- `start` runs `node artifacts/api-server/dist/index.mjs`.
+- `render.yaml` — Blueprint for one-click Render deploys.
+- `vercel.json` — Vercel config (note: SSE streaming limited to 60s on Pro, 10s on Hobby — Render is preferred).
+- `.env.example` — full list of required + optional env vars.
+- See `DEPLOYMENT.md` for step-by-step instructions.
+
+The Replit deploy (`.replit` autoscale) continues to work unchanged.
 
 ## Structure
 
